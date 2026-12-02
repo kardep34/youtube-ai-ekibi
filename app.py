@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 import streamlit as st
 from google import genai
+from google.genai import types
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
@@ -151,33 +152,25 @@ else:
         st.rerun()
 st.divider()
 
-botlar = {
-    '💡 Fikir Üretici': '10 özgün YouTube video fikri üret. Bilimsel iddiaları doğrulanması gerekenler olarak işaretle.',
-    '✍️ Senaryo Yazarı': 'Ortak görevdeki konu, hedef süre, format ve onaylı anlatıma göre senaryo hazırla. Süre belirtilmemişse tahminini açıkça belirt; sabit uzunluk dayatma.',
-    '🎯 Başlık Uzmanı': '10 dikkat çekici ama yanıltıcı olmayan başlık öner.',
-    '📝 Açıklama Uzmanı': 'YouTube açıklaması, bölüm zamanları için taslak, etiketler ve hashtagler üret.',
-    '🎨 Kanal Tasarımcısı': 'VORTEX 360 için siyah, mor, elektrik mavisi görsel tasarım ve küçük resim önerileri üret.',
-}
+from bot_brief import BOT_ROLES, EDITORIAL_RULES
+botlar = BOT_ROLES
 
 
 def bot_calistir(client, gorev, konu):
     require_free_generation()
-    prompt = f'Türkçe yanıt ver. Kanal VORTEX 360, slogan Bilinmeyenin Peşinde.\nGörev: {gorev}\nKonu: {konu}'
-    for attempt in range(3):
-        try:
-            require_free_generation()
-            result = client.models.generate_content(model='gemini-3.5-flash-lite', contents=prompt)
-            return result.text or 'Boş yanıt geldi.'
-        except Exception as exc:
-            if attempt < 2 and '503' in str(exc):
-                time.sleep(10 * (attempt + 1))
-            else:
-                raise
+    prompt = f'{EDITORIAL_RULES}\nGörev: {gorev}\nKonu ve önceki ekip çıktıları: {konu}'
+    # Provider failures are recorded by the queue; retries require an explicit
+    # retry action instead of silently consuming another free request.
+    result = client.models.generate_content(model='gemini-3.5-flash-lite', contents=prompt)
+    if not result.text:
+        raise ValueError('Bot boş yanıt verdi; görev tamamlanmadı.')
+    return result.text
 
 
 def make_generation_client():
     require_free_generation()
-    return genai.Client(api_key=st.secrets['GEMINI_API_KEY'])
+    return genai.Client(api_key=st.secrets['GEMINI_API_KEY'],
+                        http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1)))
 
 
 render_free_studio()
@@ -335,4 +328,5 @@ if st.session_state.get("aktarilan_icerik"):
         height=250
     )
     
+
 
