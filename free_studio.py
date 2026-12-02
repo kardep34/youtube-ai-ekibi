@@ -3,12 +3,12 @@ from io import BytesIO
 import json
 from pathlib import Path
 import tempfile
-from zipfile import ZipFile
 
 import streamlit as st
 
 from free_media import read_catalog
-from free_render import FORMATS, check_rows, duration, quality_report, render, subtitles
+from free_render import FORMATS, check_rows, duration, validate_output, render, subtitles
+from free_delivery import VideoDelivery, prepare_delivery, install_delivery, restore_delivery, show_delivery
 
 
 def load_project(raw):
@@ -81,6 +81,15 @@ def render_free_studio():
     ], ensure_ascii=False, indent=2))
     state.setdefault("vortex_free_sources", [])
     st.caption("Projeyi indirip sonra geri yükleyebilirsiniz. Sunucu oturumu kalıcı arşiv değildir; medya dosyaları projeye gömülmez.")
+    with st.expander("İndirilmiş videoyu veya paketi yeniden aç"):
+        recovery = st.file_uploader("Kayıtlı MP4 veya kurtarma paketi", type=["mp4", "zip"], key="vortex_recovery")
+        if st.button("Videoyu yeniden aç", disabled=recovery is None):
+            try:
+                install_delivery(state, lambda: restore_delivery(
+                    recovery.getvalue(), recovery.name, validate_output, load_project))
+                st.success("Video açıldı. Yeniden ses üretimi veya kurgu yapılmadı.")
+            except Exception as exc:
+                st.error(str(exc) if isinstance(exc, ValueError) else "Video açılamadı; önceki başarılı çıktı korunuyor.")
     imported = st.file_uploader("Kaydedilmiş projeyi aç (JSON)", type=["json"], key="vortex_free_import")
     if st.button("Projeyi aç", disabled=imported is None):
         try:
@@ -90,7 +99,6 @@ def render_free_studio():
             state["vortex_free_scenes"] = json.dumps(project["scenes"], ensure_ascii=False, indent=2)
             state["vortex_free_sources"] = project.get("sources", [])
             state["vortex_free_scene_revision"] = state.get("vortex_free_scene_revision", 0) + 1
-            state.pop("vortex_free_result", None)
             state.pop("vortex_free_team_brief", None)
         except (ValueError, TypeError):
             st.error("Proje açılamadı. Geçerli bir stüdyo JSON dosyası seçin.")
@@ -130,14 +138,14 @@ def render_free_studio():
         project = {"version": 1, "topic": topic, "script": script, "format": format_name,
                    "scenes": rows, "sources": state["vortex_free_sources"]}
         st.download_button("Projeyi indir", json.dumps(project, ensure_ascii=False, indent=2),
-                           "vortex360-proje.json", "application/json")
-        st.download_button("Zamanlı altyazıyı indir", subtitles(rows), "vortex360.srt", "text/plain")
+                           "vortex360-proje.json", "application/json", on_click="ignore")
+        st.download_button("Zamanlı altyazıyı indir", subtitles(rows), "vortex360.srt", "text/plain", on_click="ignore")
         if st.button("Beş bot için ortak görev hazırla"):
             state["vortex_free_team_brief"] = team_brief(topic, script, format_name, rows)
         if state.get("vortex_free_team_brief"):
             st.caption("Bu görev metnini ChatGPT'de kullanın. Hazırlamak API çağrısı yapmaz ve botları otomatik çalıştırmaz.")
             st.text_area("Ortak üretim görevi", value=state["vortex_free_team_brief"], height=200, disabled=True)
-            st.download_button("Ortak görevi indir", state["vortex_free_team_brief"], "vortex360-ortak-gorev.txt")
+            st.download_button("Ortak görevi indir", state["vortex_free_team_brief"], "vortex360-ortak-gorev.txt", on_click="ignore")
 
     with st.expander("Ücretsiz kaynaklarda ara"):
         provider = st.selectbox("Kaynak", ["Wikimedia Commons", "NASA"], key="vortex_free_provider")
@@ -165,7 +173,7 @@ def render_free_studio():
     if state["vortex_free_sources"]:
         st.subheader("Kaynak ve atıf kaydı")
         st.text(credit_text(state["vortex_free_sources"]))
-        st.download_button("Atıfları indir", credit_text(state["vortex_free_sources"]), "kaynaklar.txt")
+        st.download_button("Atıfları indir", credit_text(state["vortex_free_sources"]), "kaynaklar.txt", on_click="ignore")
 
     st.subheader("Ses seçimi ve kurgu")
     st.caption("Her proje için uygun anlatım dosyasını seçin. Ses, konuya ve hedef süreye göre değişebilir.")
@@ -189,18 +197,20 @@ def render_free_studio():
     else:
         voice_approved = st.checkbox("Bu projede anlatım sesi kullanılmayacak.", key="vortex_free_no_narration")
     rights = st.checkbox("Yüklediğim dosyaların kullanım koşullarını ve gereken atıfları kontrol ettim.")
-    preview = st.checkbox("Önizleme çözünürlüğü (daha hızlı)", value=True)
+    preview = st.checkbox("Önizleme çözünürlüğü (daha hızlı)", value=False)
+    fill_frame = st.selectbox("Kadraj", ["Tam ekran (ortadan kırp)", "Görüntünün tamamı (kenar boşluklu)"]) == "Tam ekran (ortadan kırp)"
+    motion = st.checkbox("Fotoğraflara yumuşak kamera hareketi ekle", value=True)
+    loop_clips = st.checkbox("Kısa videoları döngüye al", value=False)
     burn = st.checkbox("Sahne altyazılarını videoya işle", value=True)
-    st.caption("Sahnelerin özgün sesi kapatılır. Kısa klipler sahne süresince döngüye alınır. "
+    st.caption("Sahnelerin özgün sesi kapatılır. Kısa videolar, döngü seçilmedikçe sessizce tekrarlanmaz. "
                "Ücretsiz sunucunun belleği ve işlem süresi sınırlıdır; uzun projeleri bilgisayarınızda çalıştırabilirsiniz.")
     if st.button("Ücretsiz MP4 oluştur", disabled=not rows or not uploads or not rights or not voice_approved):
-        state.pop("vortex_free_result", None)
         try:
             names = [f.name for f in uploads]
             all_uploads = list(uploads) + [f for f in (narration, music) if f is not None]
             if len(names) != len(set(names)):
                 raise ValueError("Sahne dosyalarının adları benzersiz olmalı.")
-            if sum(f.size for f in all_uploads) > 200_000_000:
+            if sum(f.getbuffer().nbytes for f in all_uploads) > 200_000_000:
                 raise ValueError("Bu sunucuda yüklemelerin toplam sınırı 200 MB. Büyük projeyi yerelde çalıştırın.")
             with st.spinner("MP4 yerel araçlarla oluşturuluyor…"), tempfile.TemporaryDirectory(prefix="vortex_render_") as temp:
                 root = Path(temp)
@@ -220,26 +230,28 @@ def render_free_studio():
                 if audio_paths[0]:
                     st.write(f"Anlatım süresi: {duration(audio_paths[0]):.2f} saniye")
                 output, srt = render(rows, files, root / "render", format_name=format_name,
-                                     narration=audio_paths[0], music=audio_paths[1], preview=preview, burn_subtitles=burn)
-                report = quality_report(output)
-                package = BytesIO()
-                with ZipFile(package, "w") as archive:
-                    archive.write(output, "vortex360.mp4")
-                    archive.write(srt, "vortex360.srt")
-                    archive.writestr("kaynaklar.txt", credit_text(state["vortex_free_sources"]))
-                    archive.writestr("proje.json", json.dumps(project, ensure_ascii=False, indent=2))
-                    archive.writestr("teknik-kontrol.json", json.dumps(report, ensure_ascii=False, indent=2))
-                state["vortex_free_result"] = (output.read_bytes(), package.getvalue())
+                                     narration=audio_paths[0], music=audio_paths[1], preview=preview, burn_subtitles=burn,
+                                     fill_frame=fill_frame, motion=motion, loop_short_clips=loop_clips)
+                report = validate_output(output, expected_frames=round(sum(r["seconds"] for r in rows) * 24))
+                install_delivery(state, lambda: prepare_delivery(
+                    output, srt, project, credit_text(state["vortex_free_sources"]), report))
         except Exception as exc:
             # Provider bodies and local paths are never echoed.
             st.error(str(exc) if isinstance(exc, ValueError) else "Kurgu tamamlanamadı; dosyaları ve sunucu kaynaklarını kontrol edin.")
     if state.get("vortex_free_result"):
         st.caption("İnceleme çıktısı: hareket, görsel tutarlılık, telaffuz ve kurgu ritmini izleyerek değerlendirin. Teknik kontrol profesyonel kaliteyi garanti etmez. Projeyi değiştirdiyseniz yeniden oluşturun.")
-        video, package = state["vortex_free_result"]
-        st.video(video)
-        st.download_button("İnceleme MP4 dosyasını indir", video, "vortex360.mp4", "video/mp4")
-        st.download_button("Video ve proje paketini indir", package, "vortex360-paket.zip", "application/zip")
+        result = state["vortex_free_result"]
+        if isinstance(result, VideoDelivery):
+            st.caption("Son başarılı çıktı. Projeyi değiştirmek, bu videoyu kendiliğinden güncellemez.")
+            show_delivery(st, result)
+        else:
+            # Keep downloads working for sessions created before this upgrade.
+            video, package = result
+            st.video(video)
+            st.download_button("MP4 videoyu indir", video, "vortex360.mp4", "video/mp4", on_click="ignore")
+            st.download_button("Video ve kurtarma paketini indir", package, "vortex360-paket.zip", "application/zip", on_click="ignore")
     with st.expander("Ücretsiz tamamlayıcı uygulamalar"):
         st.link_button("Shotcut — bilgisayarda kurgu", "https://shotcut.org/")
         st.link_button("Audacity — kendi sesinizi kaydetme ve düzenleme", "https://www.audacityteam.org/")
         st.caption("Bunlar indirme bağlantılarıdır; bilgisayarınıza kurulmuş veya ChatGPT'ye bağlanmış değillerdir.")
+
