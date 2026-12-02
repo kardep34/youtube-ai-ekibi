@@ -30,3 +30,19 @@ was used, no video was published, and the live Streamlit deployment was not
 changed during verification. Subjective voice quality, historical/scientific
 accuracy, visual motion consistency and production-scale cloud capacity still
 require review; passing tests do not certify professional video quality.
+
+
+## Teslim ve kurgu onarımı
+
+- `tests/test_free_delivery.py`: render klasörü kapandıktan sonra indirme,
+  başarısız yeni üretimde önceki sonucun korunması, panel Algenib BytesIO sesi,
+  indirmelerin tembel hazırlanması ve rerun yapmaması, ZIP kurtarma, yol kaçışı
+  ve boyut sınırı. Gerçek bulut yüklemesi yapılmaz.
+- `tests/test_render_quality.py`: karışık fotoğraf/video, kesirli sahne süreleri,
+  altyazılı/altyazısız çıktı için kesin kare sayısı ve zaman aralıkları; açık
+  seçim olmadan klip döngüsünün engellenmesi; ses-görüntü kaymasının reddi.
+- `tests/test_bot_requests.py`: 429/503 yanıtlarında otomatik tekrar yapılmaması,
+  SDK tekrarının kapalı olması ve mevcut botlara ortak kuralların aktarılması.
+- Yerel kontroller canlı telefon indirmesini, gerçek Google kotasını veya
+  yaratıcı kaliteyi onaylamaz. Sunucunun yeniden başlamasından sonra kalıcı
+  dosya kurtarmak için cihazda saklanmış MP4/ZIP gerekir.

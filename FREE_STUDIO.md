@@ -1,108 +1,75 @@
-# VORTEX 360 — yalnızca ücretsiz üretim
+# VORTEX 360 — ücretsiz üretim ve teslim
 
-Bu sürüm konu veya video uzunluğunu bir örneğe sabitlemez. Dikey, yatay ve kare
-formatları destekler. Hiçbir ödeme, abonelik, kredi veya ücretli API yedeği eklenmez.
+Mevcut beş bot, Google ücretsiz kullanım kontrolü, Algenib ses seçimi ve panel
+şifresi korunur. Yeni ücretli servis, ödeme hesabı, abonelik veya ücretli yedek
+model eklenmez. Botların yeni kuralları ek API çağrısı yapmaz.
 
-## İncelemede bulunan eksikler
+## İçerik ve kurgu
 
-- Beş rol aynı konuyla ayrı ayrı çağrılıyor; önceki rolün çıktısı sonrakine aktarılmıyor.
-- Sabit uzunluk isteyen senaryo talimatları var. Yeni stüdyonun sahne planında süre
-  her projeye ve gerçek anlatım kaydına göre belirlenir.
-- Gemini API anahtarının olması ücretsiz faturalandırma durumunu kanıtlamıyor.
-  Yeni onarım, ayrıca verilen salt okunur Google izniyle anahtarın gerçek
-  projesini ve Cloud Billing durumunu her üretim öncesinde doğrular.
-- Ücretli olabilecek model yedekleri ve tekrar denemeleri vardı.
-- Oturum kuyruğu kalıcı arşiv değil; oturum kapanınca çıktılar kaybolabilir.
-- Mevcut sürümde kurgu, zamanlı altyazı ve MP4 render aşaması yoktu.
-- Önceki testler gerçek ses erişimini, ücretsiz kotayı veya ses kalitesini doğrulamıyordu.
+- Beş bot aynı editoryal kuralları kullanır: onaylı metin, kaynak belirsizliği,
+  gerçek kişi kimliği, dönem ve görsel tutarlılık, telaffuz, kısa altyazı,
+  yanıltıcı olmayan başlık ve mevcut VORTEX 360 kapanışı.
+- Görülmemiş medya için izleme/dinleme onayı veya profesyonellik sertifikası
+  üretmemeleri istenir. Bu talimatlar olgusal doğrulamanın yerine geçmez.
+- Konu, ses ve süre projeye göre değişir. Botlar kullanıcı istemeden konu veya
+  ses seçimini değiştirmez. Model hatası ve kota hatası otomatik tekrarlanmaz;
+  başarısız kuyruk görevleri kullanıcının tekrar denemesiyle çalışır.
+- Yerel FFmpeg, fotoğraf ve klipleri 24 fps sabit zaman çizelgesinde birleştirir.
+  Fotoğraflara yumuşak kamera hareketi ve ortadan kırpılan tam ekran kadraj
+  varsayılandır. Tüm görseli koruyan kenar boşluklu kadraj ayrıca seçilebilir.
+- Kısa klipler kullanıcı döngüyü açıkça seçmedikçe sessizce tekrarlanmaz.
+  Bu durumda sahne süresi kısaltılmalı veya yeterli video yüklenmelidir.
+- Ana çıktı seçilen formatın tam çözünürlüğüdür. Hızlı önizleme ayrıca seçilir.
+  Kaynak çözünürlüğünü yükseltmek kayıp ayrıntıyı geri getirmez.
+- Anlatım süresi ile planın toplamı arasında 0,12 saniyeden fazla fark varsa
+  üretim durur. Kareler toplam sahne süresi üzerinden yuvarlanır; her sahnede
+  ayrı yuvarlamanın biriken kayması önlenir.
+- Son çıktı tüm kareler çözülerek kontrol edilir. Kare sayısı veya ses-görüntü
+  süresi uyuşmuyorsa tamamlandı sayılmaz. Bu kontrol telaffuzu, gerçekleri,
+  yüz tutarlılığını veya estetik kaliteyi otomatik onaylamaz.
 
-## Bu değişiklik
+## İndirme ve kurtarma
 
-- Gemini metin ve ses üretimi, salt okunur proje doğrulaması olmadan durur.
-  Anahtarın projesinde bağlı faturalandırma hesabı olmadığı doğrulandığında açılır.
-  Bu kontrol model erişimi, bölgesel uygunluk veya ücretsiz kota garantisi vermez.
-  Ödeme hesabı bağlıysa (pasif olsa bile), yetki eksikse veya Google yanıtı
-  belirsizse üretim kapalı kalır. Ayrıntılar: REPAIR.md.
-- NASA Image and Video Library ve Wikimedia Commons için anahtarsız, salt-okunur
-  katalog araması eklenir. Eser adı, üretici, kaynak ve lisans bilgileri kaydedilir.
-  Sonuç seçimi bir hak temizleme işlemi değildir; dosya sayfası incelenmelidir.
-- Pexels ve YouTube Ses Kitaplığı **elle seçim bağlantılarıdır**. Pexels resmî API
-  sayfasında 24 Kasım 2026 kontrolünde yeni anahtar verilmesinin durduğu yazıyordu.
-  Bu yüzden çalışan otomatik API entegrasyonu olarak gösterilmez.
-- Shotcut ve Audacity **indirme bağlantılarıdır**; ChatGPT eklentisi değillerdir.
-- Panelde üretilen son Algenib veya diğer ses, yeniden yüklemeden kurguya aktarılır.
-- Her projede farklı ses kaydı yüklenebilir; dinleme ve onay alanı eklenir.
-  Mekanik yerel ses üretimi kalite tercihi nedeniyle bu sürüme dahil edilmez.
-- Kullanıcı metni/senaryoyu yapıştırır; görsel ve klipleri dosya olarak yükler.
-  FFmpeg sahneleri sırayla işler, isteğe bağlı altyazı, anlatım ve müziği birleştirir.
-- JSON proje, SRT altyazı, atıf metni, teknik ölçüm raporu, MP4 ve ZIP indirilebilir.
-  JSON medya içermez; projeyi geri açınca dosyalar tekrar yüklenmelidir.
-- Kayıtlı bir kaynak dosyasının atıf koşullarına uymak kullanıcı incelemesi gerektirir.
-  Ücretsiz arama içeriğin koşulsuz veya her kullanım için uygun olduğu anlamına gelmez.
+- Başarısız bir yeni üretim, son başarılı çıktıyı silmez. Sonuç, geçici render
+  klasörü kapandıktan sonra oturumun sahip olduğu ayrı klasörde kalır.
+- MP4 ve ZIP aynı anda büyük byte kopyaları halinde tutulmaz. İndirmeler istek
+  anında hazırlanır; indirme tıklaması uygulamayı yeniden çalıştırmaz.
+- ZIP yalnız istendiğinde hazırlanır. MP4, proje JSON'u, SRT, kaynak metni ve
+  teknik rapor içerir. Kaynak fotoğraflar/klipler ve özgün ses dosyaları ZIP'e
+  gömülmez; yeniden kurgu için kaynak medyalar ayrıca saklanmalıdır.
+- **İndirilmiş videoyu veya paketi yeniden aç** alanı, kaydedilmiş MP4 veya
+  ZIP'teki tamamlanmış videoyu yeniden üretim ve kota harcamadan açar.
+- MP4 teslimi/kurtarması en fazla 180 MB, ZIP yüklemesi 200 MB'dır. Büyük
+  çıktılarda daha küçük bir önizleme alınabilir veya aynı kod yerelde çalışır.
+- **Sunucu oturumu ve diski kalıcı arşiv değildir.** Oturum kopması, çıkış veya
+  sunucu yeniden başlatılması dosyaları silebilir. MP4'ü veya kurtarma ZIP'ini
+  cihazınıza indirin. Kalıcı bulut depolama yapılandırılmamıştır; varmış gibi
+  bağlantı verilmez. Sohbetteki geçici dosya bağlantıları panelin arşivi değildir.
 
-## Kurulum
+## Ücretsiz kullanım
 
-Streamlit Community Cloud, `requirements.txt` ile Python paketlerini ve
-`packages.txt` ile ffmpeg, fonts-dejavu-core paketlerini yükler.
-Mevcut Gemini anahtarı ve Google OAuth istemcisi kullanılır. Üretim için ayrı
-salt okunur Google izni gerekir; ödeme veya yeni ücretli hizmet gerekmez.
-Var olan panel şifresi korunur.
+Gemini anahtarının gerçek projesinde bağlı faturalandırma hesabı bulunmadığı,
+salt okunur Google yetkisiyle her üretim öncesi doğrulanır. Yetki yoksa, hesap
+bağlıysa veya durum belirsizse üretim durur. Başarılı kontrol ücretsiz kota,
+model erişimi veya bölgesel uygunluk garantisi değildir. Ayrıntılar: REPAIR.md.
 
-Yerelde (Debian/Ubuntu):
+NASA ve Wikimedia Commons katalog araması; Pexels, YouTube Ses Kitaplığı,
+Shotcut ve Audacity bağlantıları korunur. Sonuç seçmek kullanım haklarını
+kendiliğinden doğrulamaz. Telif/atıf incelemesi ve uygun kaynak seçimi gerekir.
+Pexels bağlantısı otomatik video üretim API'si veya ChatGPT eklentisi değildir.
+
+## Kurulum ve kontrol
+
+Streamlit Community Cloud mevcut requirements.txt ve packages.txt dosyalarını
+kullanır. FFmpeg ve DejaVu fontları gerekir. Mevcut Google ayarları korunur;
+yeni anahtar, ödeme veya ilave hesap gerekmez. Yetkilendirme akışı değişmez.
 
 ```sh
-sudo apt-get install ffmpeg fonts-dejavu-core
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt pytest
+python -m pytest -q
 streamlit run app.py
 ```
 
-Paketler ücretsizdir; donanım, internet ve barındırma kaynakları ayrıca gerekir.
-Ücretsiz bulutta sınırsız üretim veya ağır AI video oluşturma garantisi yoktur.
-RAM ve işlem süresi yetmezse aynı uygulama mevcut bilgisayarda çalıştırılabilir.
-Sunucudaki yüklemeler toplam 200 MB ile sınırlıdır; her sahne en çok bir saattir.
-Bu işleme sınırları bir içerik süresi önerisi değildir.
-
-## Kullanım
-
-1. Konuyu, onaylanmış anlatımı ve görüntü formatını girin.
-2. Anlatımı yükleyin Sesin ölçülen süresine göre sahne
-   sürelerini ayarlayın. 0,75 saniyeden fazla farkta render durur; ses sessizce kesilmez.
-3. Sahne tablosuna yüklenen dosya adı, süre ve kısa altyazı girin. Altyazı sahnenin
-   tamamında görünür; otomatik konuşma tanıma veya kelime hizalama yoktur.
-4. Kaynaklarda arayın, dosyayı kaynak sayfasından indirin ve medya alanına yükleyin.
-   Atıf kaydını tamamlayın. Otomatik medya indirme eklenmemiştir.
-5. Önizleme üretin; sonra önizleme seçimini kapatarak tam çözünürlükte çıktı alın.
-6. Projeyi ve ZIP'i indirin. YouTube'a yükleme ayrıca mevcut onayla yapılır.
-
-Fotoğraflar sabit kadrajla gösterilir. Yatay medya bozulmadan sığdırılır ve boşluklar
-doldurulur. Kaynak klip sesi kapatılır; kısa klipler döngülenir. Anlatım varsa ses
-seviyesi düzenlenir, müzik düşük seviyede karıştırılır. Otomatik sinematik kamera,
-yüz koruma, gerçek doğrulama ve profesyonel miks garantisi verilmez.
-
-## Kalite yaklaşımı
-
-Ses kaydının dinleme onayı dosyanın özetiyle ilişkilendirilir; farklı kayıt seçildiğinde
-yeniden onay gerekir. Ortak görev paketi kaynak editörü, görsel yönetmeni, ses
-yönetmeni ve son editör görevlerini de içerir. Bu paket ChatGPT’de kullanılır;
-yeni otonom ajan veya ücretsiz yerel dil modeli kurulmuş olduğu anlamına gelmez.
-Çıktı inceleme videosu olarak sunulur. Teknik rapor profesyonel kalite sertifikası
-değildir. Sırf ücretsiz olması düşük kaliteyi kabul etme nedeni değildir.
-
-## Sonraki geliştirmeler
-
-Ücretsiz yerel konuşma tanıma (donanıma bağlı), kelime hizalama, sahne düzenleyici,
-kalıcı proje arşivi ve ayrıntılı çıktı kalite raporu ayrı çalışmalar
-olarak kalır. Bu sürüm bu özellikleri tamamlanmış gibi göstermez.
-
-## Resmî kaynaklar
-
-- https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf
-- https://www.nasa.gov/nasa-brand-center/images-and-media/
-- https://www.mediawiki.org/wiki/API:Imageinfo
-- https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia
-- https://www.pexels.com/api/
-- https://support.google.com/youtube/answer/3376882
-- https://ai.google.dev/gemini-api/docs/pricing
-- https://ffmpeg.org/legal.html
-- https://shotcut.org/
-- https://www.audacityteam.org/
+Testler gerçek Google isteği yapmaz. Ücretsiz bulutta sınırsız üretim, premium
+AI hareketli video üretimi veya her konuda kendiliğinden profesyonel sonuç
+vaat edilmez. Güçlü kaynak medya, anlatım ve son izleme kontrolü gereklidir.

@@ -112,7 +112,7 @@ def test_full_resolution_silent_clip_and_report(tmp_path):
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=128x128:d=0.25",
                     "-threads", "1", str(clip)], check=True)
     output, _ = render([{"media": "clip.mp4", "seconds": 0.5}], {"clip.mp4": clip},
-                       tmp_path / "result", preview=False, burn_subtitles=False)
+                       tmp_path / "result", preview=False, burn_subtitles=False, loop_short_clips=True)
     report = quality_report(output)
     assert (report["width"], report["height"]) == (1080, 1920)
     assert report["audio_codec"] is None
@@ -151,3 +151,4 @@ def test_multiple_catalog_results_render_without_duplicate_widgets():
     next(b for b in at.button if b.label == "Proje kaynaklarına ekle").click().run()
     assert not at.exception
     assert len(at.session_state["vortex_free_sources"]) == 1
+
