@@ -21,9 +21,16 @@ SAMPLE_TEXT = (
     "Ve o sınırın ötesinden... geri dönüş yok."
 )
 VOICE_DIRECTION = (
-    "Doğal Türkiye Türkçesiyle, tok ve güçlü bir yetişkin erkek sesiyle anlat. Derin rezonans kullan. "
-    "Sakin ama otoriter, sinematik belgesel tonunda oku. Bağırma, robotik okuma yapma. "
-    "Üç noktalarda kısa, doğal duraklamalar yap. Yalnızca aşağıdaki metni seslendir."
+    "Türkiye Türkçesini ana dili olarak konuşan profesyonel bir belgesel anlatıcısı gibi oku. "
+    "Tok, güçlü, dolgun ve doğal bir yetişkin erkek sesi kullan; rezonans göğüsten gelsin. "
+    "Normal ve akıcı konuşma temposunu koru. Ağır çekim gibi yavaş okuma, kelime veya hece uzatma. "
+    "Önemli kelimeleri belirgin ama kontrollü vurgula; monoton veya robotik okuma yapma. "
+    "Bağırma, fısıldama, teatral korku sesi veya yapay kalınlaştırılmış ses taklidi yapma. "
+    "Noktalarda kısa ve doğal nefes al; kelimelerin arasına gereksiz uzun boşluklar koyma. "
+    "Cümleleri kararlı ve doğal bir inişle bitir. "
+    "Kapanıştaki Bilinmeyenin peşinde ifadesini normal tempoda tek bir akış halinde, "
+    "net ve güçlü ama abartısız söyle; iki kelime arasında dramatik duraklama yapma. "
+    "Yalnızca aşağıdaki anlatım metnini seslendir; bu yönergeleri okuma."
 )
 TTS_VOICES = (
     "Algenib", "Orus", "Charon", "Alnilam", "Gacrux", "Schedar", "Zephyr", "Puck", "Kore", "Fenrir",
