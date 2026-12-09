@@ -1,5 +1,17 @@
 # Verification — free production workspace
 
+## Queue recovery and request limits — 2026-12-09
+
+Validated with `python -m pytest -q`: **89 passed** (including real FFmpeg
+render tests). Syntax and diff whitespace checks passed. New coverage checks
+task backup validation and interrupted-state recovery, preservation of successful
+results, ordered context on retries, safe quota diagnostics, queue early stop,
+and suppression of TTS fallback requests after HTTP 401/403/429.
+Provider calls use mocks; no live generation, billing change or upload occurs.
+This verifies code behavior, not live Gemini availability or creative quality.
+
+## Earlier baseline
+
 Validated locally with Python 3.12, Streamlit 1.67.0, google-genai 3.6.1 and FFmpeg.
 
 ```sh
