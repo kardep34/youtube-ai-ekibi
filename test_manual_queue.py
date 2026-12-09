@@ -47,11 +47,38 @@ def test_login_and_manual_queue_dedup_and_retry():
         button(at, "Kuyruk görevini çalıştır").click().run()
         job = next(iter(jobs.values()))
         assert job["status"] == "Kısmen tamamlandı" and len(job["outputs"]) == 4
+        contexts = [call.kwargs["contents"] for call in synth.call_args_list]
+        assert "Önceki ekip çıktıları" not in contexts[1]
+        assert "Önceki ekip çıktıları" in contexts[2]
+        assert job["errors"]
         synth.side_effect = None
         synth.return_value = SimpleNamespace(text="yeniden deneme")
         button(at, "Başarısız robotları yeniden çalıştır").click().run()
         assert synth.call_count == 6
     assert job["status"] == "Tamamlandı" and len(job["outputs"]) == 5
+    assert not at.exception
+
+
+def test_queue_quota_error_preserves_success_and_stops_remaining_requests():
+    at = AppTest.from_file(str(Path(__file__).resolve().with_name("app.py")), default_timeout=15)
+    at.secrets["PANEL_PASSWORD"] = "test-password"
+    at.secrets["GEMINI_API_KEY"] = "test-key"
+    at.session_state["giris"] = True
+    at.run()
+    next(t for t in at.text_area if t.label == "Görev paketi (JSON)").set_value(
+        '{"title":"Deneme","brief":"Onaylı metin"}')
+    button(at, "Oturum kuyruğuna ekle").click().run()
+    error = RuntimeError("private detail")
+    error.status_code = 429
+    with patch("google.genai.Client") as client:
+        synth = client.return_value.models.generate_content
+        synth.side_effect = [SimpleNamespace(text="Korunan senaryo"), error]
+        button(at, "Kuyruk görevini çalıştır").click().run()
+        assert synth.call_count == 2
+    job = next(iter(at.session_state["vortex_task_manual_jobs"].values()))
+    assert len(job["outputs"]) == 1 and len(job["failed"]) == 4
+    assert any("HTTP 429" in w.value for w in at.warning)
+    assert all("private detail" not in w.value for w in at.warning)
     assert not at.exception
 
 
@@ -68,6 +95,20 @@ def test_missing_interactions_model_falls_back_to_flash_preview():
     wav, duration = create_narration(client, "Deneme")
     assert wav.startswith(b"RIFF") and duration == 1
     assert client.models.generate_content.call_args.kwargs["model"] == "gemini-2.5-flash-preview-tts"
+
+
+@pytest.mark.parametrize("status", [401, 403, 429])
+def test_voice_access_or_quota_error_stops_fallback_requests(status):
+    client = Mock()
+    error = RuntimeError("private provider detail")
+    error.status_code = status
+    client.interactions.create.side_effect = error
+    diagnostics = []
+    with pytest.raises(RuntimeError):
+        create_narration(client, "Deneme", diagnostics, voice="Algenib")
+    assert client.interactions.create.call_count == 1
+    client.models.generate_content.assert_not_called()
+    assert "private provider detail" not in str(diagnostics)
 
 
 def test_legacy_tts_request_and_safe_errors():

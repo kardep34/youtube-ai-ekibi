@@ -12,7 +12,7 @@ from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
-from task_inbox import render_task_inbox
+from task_inbox import render_task_inbox, safe_gemini_error, gemini_http_status
 from free_policy import BILLING_SCOPES, FreeOnlyBlocked, require_free_generation
 from free_studio import render_free_studio
 
@@ -201,10 +201,12 @@ if run_one or run_all:
                         st.markdown(result)
                         output.append(f'\n## {name}\n{result}')
                     except Exception as exc:
-                        st.error(f'{name} çalışmadı: {exc}')
+                        st.error(f'{name} çalışmadı: {safe_gemini_error(exc)}')
+                        if isinstance(exc, FreeOnlyBlocked) or gemini_http_status(exc) in (401, 403, 429):
+                            break
             st.session_state['icerik_paketi'] = '\n'.join(output)
         except Exception as exc:
-            st.error(f'Gemini bağlantısı başarısız: {exc}')
+            st.error(f'Gemini bağlantısı başarısız: {safe_gemini_error(exc)}')
 if st.session_state.get('icerik_paketi'):
     st.download_button('📥 İçerik paketini indir', st.session_state['icerik_paketi'], 'VORTEX360_icerik_paketi.md', 'text/markdown')
 

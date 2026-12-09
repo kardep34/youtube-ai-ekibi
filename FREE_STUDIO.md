@@ -30,6 +30,14 @@ model eklenmez. Botların yeni kuralları ek API çağrısı yapmaz.
 
 ## İndirme ve kurtarma
 
+- Görev kuyruğundaki **Oturum görevlerini indir** dosyası, **İndirilmiş görevleri
+  geri yükle → Görev yedeğini aç** ile yeniden açılır. Başarılı bot sonuçları
+  korunur; eksikler yalnızca çalıştırma düğmesine basılınca üretilir. Mevcut
+  aynı görev yedekle değiştirilmez. Yedek ses veya kaynak medya içermez;
+  kendiliğinden kalıcı kayıt yapılmaz.
+- Kuyruk botları önceki rollerin başarılı sonuçlarını alır. Kota veya erişim
+  hatasında kalan bot istekleri durur; güvenli hata nedeni gösterilir. Ses
+  üretiminde 401/403/429 yanıtları yedek modele otomatik geçişi durdurur.
 - Başarısız bir yeni üretim, son başarılı çıktıyı silmez. Sonuç, geçici render
   klasörü kapandıktan sonra oturumun sahip olduğu ayrı klasörde kalır.
 - MP4 ve ZIP aynı anda büyük byte kopyaları halinde tutulmaz. İndirmeler istek

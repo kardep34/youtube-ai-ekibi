@@ -204,6 +204,9 @@ def create_narration(client, text, diagnostics=None, *, voice="Orus"):
             )
             if diagnostics is not None:
                 diagnostics.append((f"{model} · Interactions", detail))
+            if gemini_http_status(exc) in (401, 403, 429):
+                # Access/quota failures must not spend further requests on fallbacks.
+                raise
     started = monotonic()
     try:
         require_free_generation()
@@ -269,8 +272,20 @@ def parse_task_packet(raw):
 
 def render_manual_queue(bot_roles, run_bot, make_client):
     st.subheader("Panelden çalıştırılan görevler")
-    st.caption("ChatGPT görev paketini buraya yapıştır. Görevler bu oturumda tutulur ve düğmeyle çalıştırılır.")
+    st.caption("Görevler yalnızca bu oturumda tutulur. Sonuçları indirin; oturum kapanırsa görev dosyasını geri yükleyebilirsiniz.")
     jobs = st.session_state.setdefault("vortex_task_manual_jobs", {})
+    from queue_backup import restore_jobs, team_context
+    backup = st.file_uploader("İndirilmiş görevleri geri yükle", type=["json"], key="vortex_task_restore")
+    if st.button("Görev yedeğini aç", disabled=backup is None):
+        try:
+            restored = restore_jobs(backup.getvalue(), bot_roles)
+            if len(set(jobs) | set(restored)) > 20:
+                raise ValueError("En fazla 20 görev açılabilir.")
+            for task_id, job in restored.items():
+                jobs.setdefault(task_id, job)
+            st.success("Görev yedeği açıldı. Mevcut görevler korundu; üretim başlatılmadı.")
+        except (ValueError, TypeError, UnicodeError):
+            st.warning("Görev yedeği geçersiz veya çok büyük. Mevcut görevler korundu.")
     with st.form("vortex_task_manual_packet"):
         raw = st.text_area("Görev paketi (JSON)", max_chars=40000)
         roles = st.multiselect("Kuyruk robotları", list(bot_roles), default=list(bot_roles))
@@ -303,17 +318,20 @@ def render_manual_queue(bot_roles, run_bot, make_client):
             if ready and st.button(label, key=f"vortex_task_run_{task_id}"):
                 job["status"] = "Çalışıyor"
                 pending = [role for role in job["roles"] if role not in job["outputs"]]
+                job["errors"] = {}
                 try:
                     with st.spinner("Görev çalışıyor…"):
                         client = make_client()
                         for role in pending:
                             try:
-                                result = run_bot(client, bot_roles[role], f"{job['title']}\n\n{job['brief']}")
+                                result = run_bot(client, bot_roles[role], team_context(job, role))
                                 job["outputs"][role] = result
-                            except Exception:
-                                continue
-                except Exception:
-                    pass
+                            except Exception as exc:
+                                job["errors"][role] = safe_gemini_error(exc)
+                                if isinstance(exc, FreeOnlyBlocked) or gemini_http_status(exc) in (401, 403, 429):
+                                    break
+                except Exception as exc:
+                    job["errors"]["Bağlantı"] = safe_gemini_error(exc)
                 finally:
                     job["failed"] = [role for role in pending if role not in job["outputs"]]
                     job["status"] = (
@@ -326,6 +344,8 @@ def render_manual_queue(bot_roles, run_bot, make_client):
                 st.text(result)
             if job["failed"]:
                 st.warning("Yanıt alınamayan robotlar: " + ", ".join(job["failed"]))
+            for role, detail in job.get("errors", {}).items():
+                st.warning(f"{role}: {detail}")
     if jobs:
         st.download_button(
             "Oturum görevlerini indir",
@@ -429,10 +449,12 @@ def render_task_inbox(bot_roles, run_bot, make_client):
                                     f"{name}: {output}" for name, output in results.items()
                                 ) if results else "")
                             )
-                    except Exception:
-                        st.error(f"{role} görevi tamamlayamadı.")
-            except Exception:
-                st.error("Gemini bağlantısı kurulamadı.")
+                    except Exception as exc:
+                        st.error(f"{role} görevi tamamlayamadı: {safe_gemini_error(exc)}")
+                        if isinstance(exc, FreeOnlyBlocked) or gemini_http_status(exc) in (401, 403, 429):
+                            break
+            except Exception as exc:
+                st.error(f"Gemini bağlantısı kurulamadı: {safe_gemini_error(exc)}")
             st.session_state["vortex_task_results"] = (title, results)
     completed = st.session_state.get("vortex_task_results")
     if completed and completed[1]:
